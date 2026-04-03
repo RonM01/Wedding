@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wedding Floor Plan</title>
+  <style>
+    :root {
+      --bg: #f4f1eb;
+      --room: #fbfaf7;
+      --line: #d5cec3;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --dark: #273036;
+      --purple: #6758e8;
+      --oval: #f2f5f7;
+      --rect: #f3f4f6;
+      --seat: #ffffff;
+      --panel: #ffffff;
+      --shadow: 0 18px 40px rgba(0, 0, 0, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Arial, sans-serif;
+      background: linear-gradient(180deg, #efebe4 0%, #f7f4ef 100%);
+      color: var(--text);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(760px, 1fr) 360px;
+      min-height: 100vh;
+    }
+
+    .main {
+      padding: 20px;
+      overflow: auto;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: -0.03em;
+    }
+
+    .title-wrap p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: rgba(255,255,255,0.8);
+      border: 1px solid #e6e0d6;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #374151;
+      backdrop-filter: blur(6px);
+    }
+
+    .room-wrap {
+      background: rgba(255,255,255,0.54);
+      border: 1px solid #e5ded3;
+      border-radius: 28px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+      overflow: auto;
+    }
+
+    .room {
+      position: relative;
+      width: 1400px;
+      height: 820px;
+      margin: 0 auto;
+      background:
+        linear-gradient(to right, rgba(213,206,195,0.45) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(213,206,195,0.45) 1px, transparent 1px),
+        var(--room);
+      background-size: 34px 34px, 34px 34px, auto;
+      border: 6px solid #d8d0c4;
+      border-radius: 22px;
+      box-shadow: inset 0 0 0 2px #f1ede6;
+    }
+
+    .walkway-top, .walkway-bottom {
+      position: absolute;
+      left: 240px;
+      width: 960px;
+      height: 20px;
+      background: #7d776e;
+      opacity: 0.6;
+      border-radius: 10px;
+    }
+
+    .walkway-top { top: 170px; }
+    .walkway-bottom { bottom: 130px; }
+
+    .center-stage {
+      position: absolute;
+      left: 470px;
+      top: 220px;
+      width: 430px;
+      height: 350px;
+      border: 24px solid rgba(170,170,170,0.3);
+      border-left-width: 56px;
+      border-top-width: 28px;
+      background: rgba(245,245,245,0.65);
+      box-shadow: inset 0 0 0 1px rgba(80,80,80,0.08);
+    }
+
+    .label {
+      position: absolute;
+      background: rgba(255,255,255,0.92);
+      border: 1px solid #cdc4b8;
+      color: #3f3f46;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+      z-index: 1;
+    }
+
+    .label.small {
+      font-size: 16px;
+      padding: 6px 12px;
+    }
+
+    .door {
+      position: absolute;
+      bottom: 18px;
+      left: 710px;
+      width: 64px;
+      height: 120px;
+      border: 3px solid #b7afa4;
+      border-top: 0;
+      background: rgba(255,255,255,0.65);
+      border-radius: 0 0 18px 18px;
+    }
+
+    .table {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      z-index: 2;
+    }
+
+    .table:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 12px 24px rgba(0,0,0,0.14);
+    }
+
+    .table.active {
+      box-shadow: 0 0 0 4px rgba(103, 88, 232, 0.2), 0 14px 26px rgba(0,0,0,0.18);
+      border-color: var(--purple);
+    }
+
+    .table.oval {
+      width: 120px;
+      height: 72px;
+      border-radius: 999px;
+      background: var(--oval);
+      border: 3px solid #bbc3cb;
+    }
+
+    .table.rect {
+      width: 126px;
+      height: 74px;
+      border-radius: 18px;
+      background: var(--rect);
+      border: 3px solid #bac1ca;
+    }
+
+    .table.purple {
+      background: #efeefe;
+      border-color: #8d84f0;
+    }
+
+    .table-content {
+      pointer-events: none;
+      line-height: 1.12;
+      padding: 6px;
+    }
+
+    .table-number {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .guest-count {
+      font-size: 13px;
+      color: #4b5563;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .seat {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      background: var(--seat);
+      border: 2px solid #bbc3cb;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    .seat.oval-seat { border-radius: 999px; }
+    .seat.rect-seat { border-radius: 5px; }
+
+    .side {
+      background: rgba(255,255,255,0.92);
+      border-left: 1px solid #e6dfd5;
+      padding: 22px 20px;
+      overflow: auto;
+    }
+
+    .side h2 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .side .sub {
+      margin: 8px 0 20px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .detail-card {
+      background: var(--panel);
+      border: 1px solid #ebe5da;
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .detail-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .detail-top .badge {
+      background: rgba(103,88,232,0.12);
+      color: #4e46b4;
+      font-weight: 800;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .guest-list {
+      margin: 0;
+      padding-left: 18px;
+      max-height: calc(100vh - 260px);
+      overflow: auto;
+    }
+
+    .guest-list li {
+      margin: 7px 0;
+      line-height: 1.4;
+    }
+
+    .note {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #faf6ee;
+      border: 1px solid #eadfcd;
+      color: #6b5a3d;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .hint {
+      margin-top: 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 1180px) {
+      .app { grid-template-columns: 1fr; }
+      .side { border-left: 0; border-top: 1px solid #e6dfd5; }
+      .guest-list { max-height: 420px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <main class="main">
+      <div class="toolbar">
+        <div class="title-wrap">
+          <h1>Wedding floor plan</h1>
+          <p>Click any table to open the guest list assigned to that table.</p>
+        </div>
+        <div class="stats" id="stats"></div>
+      </div>
+
+      <div class="room-wrap">
+        <div class="room" id="room">
+          <div class="walkway-top"></div>
+          <div class="walkway-bottom"></div>
+          <div class="center-stage"></div>
+          <div class="label" style="top: 112px; left: 720px;">Bina</div>
+          <div class="label small" style="bottom: 90px; left: 590px;">Muzika</div>
+          <div class="label small" style="bottom: 16px; left: 775px; transform: rotate(90deg); transform-origin: center;">Hyrja</div>
+          <div class="door"></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="side">
+      <h2 id="detailTitle">Select a table</h2>
+      <p class="sub" id="detailSub">The right panel will show the guest names for the selected table.</p>
+      <div class="detail-card">
+        <div class="detail-top">
+          <div>
+            <div id="detailCount" style="font-size: 36px; font-weight: 900; line-height: 1;">—</div>
+            <div style="margin-top: 6px; color: var(--muted); font-size: 13px;">Guests at this table</div>
+          </div>
+          <div class="badge" id="detailBadge">No table selected</div>
+        </div>
+        <ol class="guest-list" id="guestList"></ol>
+        <div class="note" id="detailNote">Floor layout based on the venue sketch and the provided guest-list screenshots. Table 1 was not visible in the uploaded guest list, so it is marked as missing data.</div>
+      </div>
+      <div class="hint">Tip: the two purple tables in the middle-left area are the added tables <strong>X1</strong> and <strong>X2</strong>.</div>
+    </aside>
+  </div>
+
+  <script>
+    const tables = [
+      { id: '1', shape: 'oval', x: 1190, y: 565, guests: [], note: 'Guest list for Table 1 was not visible in the uploaded screenshot.' },
+      { id: '2', shape: 'oval', x: 1065, y: 565, guests: ['Jeton', 'Jeton', 'Nora', 'Nora', 'Gjylka', 'Bejza', 'Leuza', 'Leuza', 'Ajsen', 'Kujtim', 'Kujtim'] },
+      { id: '3', shape: 'oval', x: 1165, y: 430, guests: ['Idaver', 'Idaver', 'Mahi', 'Mahi', 'Blerim', 'Blerim', 'Lendita', 'Besa'] },
+      { id: '4', shape: 'oval', x: 1060, y: 430, guests: ['Erblina', 'Erblina', 'Emel', 'Emel', 'Birsen', 'Birsen'] },
+      { id: '5', shape: 'oval', x: 1190, y: 290, guests: ['Drita', 'Drita', 'Arjeta', 'Zumreta', 'Nora', 'Latife', 'Anda', 'Lume', 'Arosa', 'Era'] },
+      { id: '6', shape: 'oval', x: 1065, y: 290, guests: ['Florinda', 'Arlinda', 'Ardina', 'Muala', 'Merita', 'Hadije', 'Aferdita', 'Arta', 'Sabiha'] },
+      { id: '7', shape: 'oval', x: 1190, y: 140, guests: ['Xhelil', 'Dorukan', 'Ridon', 'Xhemile', 'Artan', 'Arta', 'Onur', 'Burak', 'Ahmed', 'Sezer', 'Sezer', 'Metin'] },
+      { id: '8', shape: 'oval', x: 1065, y: 140, guests: ['Vejsel Shoke', 'Vejsel Shoke', 'Vejsel Shoke', 'Vejsel Shoke', 'Vejsel Shoke', 'Vejsel Shoke', 'Vejsel Shoke', 'Vejsel Shoke', 'Vejsel Shoke', 'Vejsel Shoke'] },
+      { id: '9', shape: 'round', x: 930, y: 110, guests: ['Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel'] },
+      { id: '10', shape: 'round', x: 790, y: 110, guests: ['Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel', 'Vejsel'] },
+      { id: '11', shape: 'round', x: 640, y: 110, guests: ['Ylber', 'Ylber', 'Ylber', 'Ylber', 'Ylber', 'Ylber', 'Ylber', 'Ylber', 'Ylber', 'Ylber', 'Ylber'] },
+      { id: '12', shape: 'round', x: 500, y: 110, guests: ['Lulzim', 'Lulzim', 'Lulzim', 'Lulzim', 'Lulzim', 'Lulzim', 'Shyti', 'Shyti', 'Shyti', 'Shyti'] },
+      { id: '13', shape: 'oval', x: 350, y: 140, guests: ['Burim', 'Burim', 'Burim', 'Burim', 'Ejup', 'Ejup', 'Aroma', 'Aroma', 'Rroni', 'Rroni'] },
+      { id: '14', shape: 'rect', x: 110, y: 92, guests: ['Mirushe', 'Mirushe', 'Remzije', 'Remzije', 'Armend', 'Armend', 'Minir', 'Minir', 'Minir', 'Minir'] },
+      { id: '15', shape: 'oval', x: 350, y: 290, guests: ['Rami', 'Rami', 'Xhevat', 'Xhevat', 'Beqir', 'Beqir', 'Ceka', 'Ceka', 'Ceka', 'Ceka', 'Qeramedin'] },
+      { id: '16', shape: 'rect', x: 110, y: 240, guests: ['Emrie', 'Emrie', 'Emrie', 'Gjylsime', 'Arta', 'Artan', 'Milaim', 'Milaim', 'Muhamet'] },
+      { id: '17', shape: 'oval', x: 350, y: 430, guests: ['Nexhati', 'Nexhati', 'Mensur', 'Mensur', 'Artan', 'Artan', 'Mediha', 'Mediha', 'Diana', 'Diana'] },
+      { id: '18', shape: 'rect', x: 110, y: 390, guests: ['Idriz', 'Idriz', 'Fadil', 'Fadil', 'Fadil', 'Fetije', 'Fetije', 'Nefkije', 'Luta', 'Luta', 'Rami', 'Rami'], note: 'The screenshot header showed 10, but 12 names were visible in the list. All visible names were included.' },
+      { id: '19', shape: 'oval', x: 350, y: 565, guests: ['Burim', 'Burim', 'Burim', 'Burim', 'Burim', 'Burim', 'Burim', 'Burim', 'Salajdin', 'Salajdin', 'Salajdin', 'Salajdin'] },
+      { id: '20', shape: 'rect', x: 110, y: 540, guests: ['Agim', 'Agim', 'Agim', 'Merita', 'Merita', 'Merita', 'Merita', 'Merita', 'Zenihat', 'Zenihat'] },
+      { id: '21', shape: 'rect', x: 110, y: 690, guests: ['Shpetim', 'Shpetim', 'Shpetim', 'Shpetim', 'Shpetim', 'Camera', 'Camera'] },
+      { id: 'X1', shape: 'oval', x: 510, y: 330, guests: ['Zydi', 'Zydi', 'Asllan', 'Asllan', 'Asllan', 'Asllan', 'Merita', 'Merita', 'Sebajdin', 'Sebajdin', 'Sebajdin'], accent: 'purple' },
+      { id: 'X2', shape: 'oval', x: 510, y: 490, guests: ['Ulpian', 'Ulpian', 'Ulpian', 'Ulpian', 'Ulpian', 'Besnik', 'Besnik', 'Besnik', 'Besart', 'Besart', 'Andi', 'Ardi'], accent: 'purple' }
+    ];
+
+    const room = document.getElementById('room');
+    const guestList = document.getElementById('guestList');
+    const detailTitle = document.getElementById('detailTitle');
+    const detailSub = document.getElementById('detailSub');
+    const detailCount = document.getElementById('detailCount');
+    const detailBadge = document.getElementById('detailBadge');
+    const detailNote = document.getElementById('detailNote');
+    const stats = document.getElementById('stats');
+
+    const totalGuests = tables.reduce((sum, table) => sum + table.guests.length, 0);
+    const missingDataCount = tables.filter(t => t.guests.length === 0).length;
+
+    stats.innerHTML = `
+      <div class="pill"><strong>${tables.length}</strong> tables shown</div>
+      <div class="pill"><strong>${totalGuests}</strong> listed guests</div>
+      <div class="pill"><strong>${missingDataCount}</strong> table with missing data</div>
+    `;
+
+    function seatCountFor(table) {
+      return Math.max(table.guests.length, table.shape === 'round' ? 10 : 8);
+    }
+
+    function createSeats(table, el) {
+      const count = seatCountFor(table);
+      const isRect = table.shape === 'rect';
+      const seatClass = isRect ? 'rect-seat' : 'oval-seat';
+
+      if (isRect) {
+        const topSeats = Math.ceil(count / 2);
+        const bottomSeats = Math.floor(count / 2);
+        const topSpacing = 90 / Math.max(topSeats - 1, 1);
+        const bottomSpacing = 90 / Math.max(bottomSeats - 1, 1);
+
+        for (let i = 0; i < topSeats; i++) {
+          const s = document.createElement('div');
+          s.className = `seat ${seatClass}`;
+          s.style.left = `${16 + i * topSpacing}px`;
+          s.style.top = `-12px`;
+          el.appendChild(s);
+        }
+        for (let i = 0; i < bottomSeats; i++) {
+          const s = document.createElement('div');
+          s.className = `seat ${seatClass}`;
+          s.style.left = `${16 + i * bottomSpacing}px`;
+          s.style.bottom = `-12px`;
+          el.appendChild(s);
+        }
+      } else {
+        const w = table.shape === 'round' ? 86 : 108;
+        const h = table.shape === 'round' ? 62 : 60;
+        const centerX = 60;
+        const centerY = 36;
+        const offsetX = table.shape === 'round' ? 38 : 44;
+        const offsetY = table.shape === 'round' ? 34 : 38;
+
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+          const x = centerX + Math.cos(angle) * offsetX;
+          const y = centerY + Math.sin(angle) * offsetY;
+          const s = document.createElement('div');
+          s.className = `seat ${seatClass}`;
+          s.style.left = `${x - 9}px`;
+          s.style.top = `${y - 9}px`;
+          el.appendChild(s);
+        }
+      }
+    }
+
+    function renderTable(table) {
+      const el = document.createElement('button');
+      const shapeClass = table.shape === 'rect' ? 'rect' : 'oval';
+      const accent = table.accent ? ` ${table.accent}` : '';
+      el.className = `table ${shapeClass}${accent}`;
+      el.style.left = `${table.x}px`;
+      el.style.top = `${table.y}px`;
+      el.dataset.id = table.id;
+      el.innerHTML = `
+        <div class="table-content">
+          <div class="table-number">${table.id}</div>
+          <div class="guest-count">${table.guests.length ? table.guests.length : '—'} guests</div>
+        </div>
+      `;
+      createSeats(table, el);
+      el.addEventListener('click', () => selectTable(table.id));
+      room.appendChild(el);
+    }
+
+    function selectTable(id) {
+      const table = tables.find(t => t.id === id);
+      document.querySelectorAll('.table').forEach(el => {
+        el.classList.toggle('active', el.dataset.id === id);
+      });
+
+      detailTitle.textContent = `Table ${table.id}`;
+      detailSub.textContent = table.guests.length
+        ? `Showing all guests assigned to Table ${table.id}.`
+        : `No guest list was visible for Table ${table.id} in the uploaded screenshot.`;
+      detailCount.textContent = table.guests.length ? table.guests.length : '—';
+      detailBadge.textContent = `Table ${table.id}`;
+      detailNote.textContent = table.note || 'Click another table to inspect a different guest list.';
+      guestList.innerHTML = '';
+
+      if (!table.guests.length) {
+        const li = document.createElement('li');
+        li.textContent = 'Guest list not provided.';
+        guestList.appendChild(li);
+        return;
+      }
+
+      table.guests.forEach((name, index) => {
+        const li = document.createElement('li');
+        li.textContent = `${index + 1}. ${name}`;
+        guestList.appendChild(li);
+      });
+    }
+
+    tables.forEach(renderTable);
+    selectTable('X1');
+  </script>
+</body>
+</html>
