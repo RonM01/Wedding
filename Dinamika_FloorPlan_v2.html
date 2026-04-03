@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Dinamika — Seating Plan</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f0f0f0; color: #2d3436; }
+.topbar { background: #2d3436; color: white; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+.topbar .title { font-size: 14px; font-weight: bold; }
+.topbar .counter { font-size: 13px; opacity: 0.85; }
+.map-wrap { overflow: auto; background: #e0e0e0; padding: 12px; -webkit-overflow-scrolling: touch; }
+svg#floorplan { display: block; min-width: 780px; background: #fafafa; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.panel-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: flex-end; justify-content: center; }
+.panel-overlay.open { display: flex; }
+.panel-box { background: white; width: 100%; max-width: 500px; max-height: 80vh; border-radius: 20px 20px 0 0; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 -4px 20px rgba(0,0,0,0.2); }
+.panel-head { padding: 16px 16px 12px; color: white; display: flex; justify-content: space-between; align-items: flex-start; }
+.panel-head .tname { font-size: 18px; font-weight: bold; }
+.panel-head .tcount { font-size: 13px; opacity: 0.85; margin-top: 3px; }
+.close-btn { background: rgba(255,255,255,0.25); border: none; color: white; border-radius: 50%; width: 32px; height: 32px; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-left: 8px; }
+.chair-list { overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.chair-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid #e9ecef; background: white; }
+.chair-row.filled { background: #f8f9ff; border-color: #ced4da; }
+.chair-num { font-size: 12px; color: #adb5bd; min-width: 22px; font-weight: bold; text-align: right; }
+.chair-name { font-size: 15px; color: #2d3436; font-weight: 500; }
+.chair-empty { font-size: 14px; color: #dee2e6; }
+.panel-foot { padding: 10px 12px; border-top: 1px solid #f0f0f0; background: #fafafa; font-size: 11px; color: #adb5bd; text-align: center; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="title">&#127968; Restaurant "Dinamika"</div>
+  <div class="counter">Seated: <strong id="total">0</strong>&thinsp;/&thinsp;<strong id="cap">0</strong></div>
+</div>
+<div class="map-wrap">
+  <svg id="floorplan" viewBox="0 0 780 600" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+<div class="panel-overlay" id="overlay" onclick="closePanel(event)">
+  <div class="panel-box">
+    <div class="panel-head" id="panel-head">
+      <div>
+        <div class="tname" id="panel-title"></div>
+        <div class="tcount" id="panel-count"></div>
+      </div>
+      <button class="close-btn" onclick="closeOverlay()">&#x2715;</button>
+    </div>
+    <div class="chair-list" id="chair-list"></div>
+    <div class="panel-foot">Tap outside to close</div>
+  </div>
+</div>
+<script>
+// Guest data from updated screenshots
+const data = {
+  1:  {name:"Table 1",  g:["","","","","","","","","","","",""]},
+  2:  {name:"Table 2",  g:["Jeton","Jeton","Nora","Nora","Gjylka","Bejza","Leuza","Leuza","Ajsen","Kujtim","Kujtim",""]},
+  3:  {name:"Table 3",  g:["Idaver","Idaver","Mahi","Mahi","Blerim","Blerim","Lendita","Besa","","","",""]},
+  4:  {name:"Table 4",  g:["Erblina","Erblina","Emel","Emel","Petrit","Petrit","Birsen","Birsen","","","",""]},
+  5:  {name:"Table 5",  g:["Drita","Drita","Arjeta","Zumreta","Nora","Latife","Anda","Lume","Arosa","","",""]},
+  6:  {name:"Table 6",  g:["Florinda","Arlinda","Ardina","Muala","Merita","Hadije","Aferdita","Arta","Sabiha","","",""]},
+  7:  {name:"Table 7",  g:["Xhelil","Dorukan","Ridon","Xhemile","Artan","Arta","Onur","Burak","Ahmed","Sezer","Sezer","Metin"]},
+  8:  {name:"Table 8",  g:["Vejsel Shoke","Vejsel Shoke","Vejsel Shoke","Vejsel Shoke","Vejsel Shoke","Vejsel Shoke","Vejsel Shoke","Vejsel Shoke","Vejsel Shoke","Vejsel Shoke","",""]},
+  9:  {name:"Table 9",  g:["Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel",""]},
+  10: {name:"Table 10", g:["Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","Vejsel","",""]},
+  11: {name:"Table 11", g:["Ylber","Ylber","Ylber","Ylber","Ylber","Ylber","Ylber","Ylber","Ylber","Ylber","Ylber",""]},
+  12: {name:"Table 12", g:["Lulzim","Lulzim","Lulzim","Lulzim","Lulzim","Lulzim","Shyti","Shyti","Shyti","Shyti","",""]},
+  13: {name:"Table 13", g:["Burim","Burim","Burim","Burim","Ejup","Ejup","Aroma","Aroma","Rroni","Rroni","",""]},
+  14: {name:"Table 14", g:["Mirushe","Mirushe","Remzije","Remzije","Armend","Armend","Luta","Luta","Rami","Rami","",""]},
+  15: {name:"Table 15", g:["Rami","Rami","Xhevat","Xhevat","Beqir","Beqir","Ceka","Ceka","Ceka","Ceka","Qeramedin",""]},
+  16: {name:"Table 16", g:["Idriz","Idriz","Fadil","Fadil","Fadil","Fetije","Fetije","Nefkije","","","",""]},
+  17: {name:"Table 17", g:["Nexhati","Nexhati","Mensur","Mensur","Artan","Artan","Mediha","Mediha","Diana","Diana","",""]},
+  18: {name:"Table 18", g:["Agim","Agim","Agim","Merita","Merita","Merita","Merita","Merita","Zenihat","Zenihat","",""]},
+  19: {name:"Table 19", g:["Burim","Burim","Burim","Burim","Burim","Burim","Burim","Burim","Salajdin","Salajdin","Salajdin","Salajdin"]},
+  20: {name:"Table 20", g:["Minir","Minir","Minir","Minir","Emrie","Emrie","Emrie","Gjylsime","Arta","Artan","Milaim","Milaim"]},
+  21: {name:"Table 21", g:["Staff","Staff","Staff","Staff","Staff","Staff","Staff","","","","",""]},
+  31: {name:"Table x1", g:["Zydi","Zydi","Asllan","Asllan","Asllan","Asllan","Merita","Merita","Sebajdin","Sebajdin","Sebajdin",""]},
+  32: {name:"Table x2", g:["Ulpian","Ulpian","Ulpian","Ulpian","Ulpian","Besnik","Besnik","Besnik","Besart","Besart","Andi","Ardi"]},
+};
+
+// Layout matches the new floor plan photo:
+// - Top row: banquet tables 14, 16, 18, 20, 21 (left to right)
+// - Left side going down: ovals 13, x1 (round/special), x2 (round/special), 19
+// - Center-left column: 15, 17, 3 (ovals going down)
+// - Right side top row ovals: 12, 11
+// - Right side going down: 10, 9
+// - Bottom-right block (2 rows of ovals): row1: 8,6,4,2 and row2: 7,5,3,1
+// Based on new photo orientation (rotated vs before)
+const layout = [
+  // Top banquet row (L to R)
+  {id:14, cx:100, cy:50, type:'banquet', w:100, h:36},
+  {id:16, cx:220, cy:50, type:'banquet', w:100, h:36},
+  {id:18, cx:340, cy:50, type:'banquet', w:100, h:36},
+  {id:20, cx:460, cy:50, type:'banquet', w:100, h:36},
+  {id:21, cx:590, cy:50, type:'banquet', w:100, h:36},
+
+  // Left column ovals (top to bottom)
+  {id:13, cx:75,  cy:165, type:'oval', rx:44, ry:30},
+  {id:31, cx:75,  cy:268, type:'round', r:36},
+  {id:32, cx:75,  cy:370, type:'round', r:36},
+  {id:19, cx:75,  cy:468, type:'oval', rx:44, ry:30},
+
+  // Second column from left
+  {id:15, cx:200, cy:175, type:'oval', rx:44, ry:30},
+  {id:17, cx:200, cy:295, type:'oval', rx:44, ry:30},
+
+  // Right-side top
+  {id:12, cx:700, cy:155, type:'round', r:38},
+  {id:11, cx:700, cy:258, type:'round', r:38},
+
+  // Right-side ovals going down
+  {id:10, cx:700, cy:370, type:'oval', rx:44, ry:30},
+  {id:9,  cx:700, cy:468, type:'oval', rx:44, ry:30},
+
+  // Second-from-right column
+  {id:8,  cx:580, cy:370, type:'oval', rx:44, ry:30},
+  {id:6,  cx:580, cy:468, type:'oval', rx:44, ry:30},
+
+  // Third from right
+  {id:4,  cx:460, cy:370, type:'oval', rx:44, ry:30},
+  {id:2,  cx:460, cy:468, type:'oval', rx:44, ry:30},
+
+  // Fourth column (right of center)
+  {id:7,  cx:580, cy:165, type:'oval', rx:44, ry:30},
+  {id:5,  cx:460, cy:165, type:'oval', rx:44, ry:30},
+
+  // Table 1 bottom-left (empty)
+  {id:1,  cx:75,  cy:548, type:'round', r:28},
+
+  // Table 3
+  {id:3,  cx:200, cy:468, type:'oval', rx:44, ry:30},
+];
+
+const SPECIAL = [31, 32];
+const STAFF_TABLES = [21];
+
+function seated(id) { return data[id].g.filter(n=>n.trim()).length; }
+
+function fillColor(id) {
+  if (id === 1) return '#CCD6DD';
+  if (STAFF_TABLES.includes(id)) return '#A29BFE';
+  const p = seated(id) / 12;
+  if (p === 0) return '#B2BEC3';
+  if (p < 0.5) return '#FDCB6E';
+  if (p < 1)   return '#00B894';
+  return '#0984E3';
+}
+
+function drawSVG() {
+  const svg = document.getElementById('floorplan');
+  svg.innerHTML = '';
+  const ns = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, text) {
+    const e = document.createElementNS(ns, tag);
+    for (const [k,v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  // Venue border
+  svg.appendChild(el('rect', {x:12,y:12,width:756,height:568,rx:10,fill:'none',stroke:'#95a5a6','stroke-width':2}));
+
+  // Dance floor
+  svg.appendChild(el('rect', {x:295,y:130,width:240,height:210,rx:6,fill:'#ececec',stroke:'#ccc','stroke-width':1,'stroke-dasharray':'6,4'}));
+  svg.appendChild(el('text', {x:415,y:242,'text-anchor':'middle','font-size':'12',fill:'#bbb','font-family':'Arial'}, 'dance floor'));
+
+  // Bina
+  svg.appendChild(el('rect', {x:620,y:14,width:90,height:26,rx:4,fill:'#dfe6e9',stroke:'#95a5a6','stroke-width':1}));
+  svg.appendChild(el('text', {x:665,y:31,'text-anchor':'middle','font-size':'11','font-weight':'bold',fill:'#555','font-family':'Arial'}, 'Bina'));
+
+  // Muzika
+  svg.appendChild(el('rect', {x:14,y:380,width:26,height:80,rx:4,fill:'#dfe6e9',stroke:'#95a5a6','stroke-width':1}));
+  svg.appendChild(el('text', {x:27,y:432,'text-anchor':'middle','font-size':'8.5',fill:'#777','font-family':'Arial',transform:'rotate(-90,27,432)'}, 'Muzika'));
+
+  // Hyrja
+  svg.appendChild(el('text', {x:16,y:200,'text-anchor':'middle','font-size':'8',fill:'#bbb','font-family':'Arial',transform:'rotate(-90,16,200)'}, '← Hyrja'));
+
+  // Tables
+  layout.forEach(t => {
+    const {id, cx, cy, type} = t;
+    const color = fillColor(id);
+    const isSpecial = SPECIAL.includes(id);
+    const isStaff = STAFF_TABLES.includes(id);
+    const strokeC = isSpecial ? '#6C5CE7' : (isStaff ? '#7C6FCD' : '#7f8c8d');
+    const strokeW = isSpecial ? 3 : 1.5;
+    const g = el('g', {cursor:'pointer'});
+
+    if (type === 'round') {
+      const r = t.r;
+      g.appendChild(el('circle', {cx, cy, r, fill:color+'55', stroke:strokeC, 'stroke-width':strokeW}));
+      for (let i=0; i<12; i++) {
+        const a=(i/12)*Math.PI*2-Math.PI/2;
+        g.appendChild(el('circle', {cx:cx+Math.cos(a)*(r+10), cy:cy+Math.sin(a)*(r+10), r:4.5, fill:color, stroke:strokeC, 'stroke-width':0.4}));
+      }
+    } else if (type === 'oval') {
+      const rx=t.rx, ry=t.ry;
+      g.appendChild(el('ellipse', {cx, cy, rx, ry, fill:color+'55', stroke:strokeC, 'stroke-width':strokeW}));
+      for (let i=0; i<12; i++) {
+        const a=(i/12)*Math.PI*2-Math.PI/2;
+        g.appendChild(el('circle', {cx:cx+Math.cos(a)*(rx+9), cy:cy+Math.sin(a)*(ry+9), r:4, fill:color, stroke:strokeC, 'stroke-width':0.4}));
+      }
+    } else {
+      const w=t.w, h=t.h;
+      g.appendChild(el('rect', {x:cx-w/2,y:cy-h/2,width:w,height:h,rx:4,fill:color+'55',stroke:strokeC,'stroke-width':strokeW}));
+      for (let i=0; i<6; i++) {
+        const bx=cx-w/2+10+i*(w-20)/5;
+        g.appendChild(el('rect', {x:bx-5,y:cy-h/2-10,width:10,height:9,rx:2,fill:color,stroke:strokeC,'stroke-width':0.4}));
+        g.appendChild(el('rect', {x:bx-5,y:cy+h/2+1,width:10,height:9,rx:2,fill:color,stroke:strokeC,'stroke-width':0.4}));
+      }
+    }
+
+    // Table number + count
+    const label = data[id].name.replace('Table ','');
+    const s = seated(id);
+    g.appendChild(el('text',{x:cx,y:cy-3,'text-anchor':'middle','font-size':'10','font-weight':'bold',fill:'#2d3436','font-family':'Arial'}, label));
+    g.appendChild(el('text',{x:cx,y:cy+10,'text-anchor':'middle','font-size':'9',fill:'#555','font-family':'Arial'}, s+'/12'));
+
+    g.addEventListener('click', ()=>selectTable(id));
+    svg.appendChild(g);
+  });
+
+  // Legend bottom
+  [{color:'#CCD6DD',label:'Empty'},{color:'#FDCB6E',label:'< 50%'},{color:'#00B894',label:'> 50%'},{color:'#0984E3',label:'Full'},{color:'#A29BFE',label:'Staff'},{color:'#6C5CE7',label:'x1 / x2'}].forEach(({color,label},i)=>{
+    const lx=16+i*126;
+    svg.appendChild(el('circle',{cx:lx,cy:591,r:5.5,fill:color}));
+    svg.appendChild(el('text',{x:lx+9,y:595,'font-size':'9.5',fill:'#666','font-family':'Arial'},label));
+  });
+}
+
+function selectTable(id) {
+  const isSpecial = SPECIAL.includes(id);
+  const isStaff = STAFF_TABLES.includes(id);
+  const head = document.getElementById('panel-head');
+  head.style.background = isSpecial ? '#6C5CE7' : (isStaff ? '#A29BFE' : '#2d3436');
+  document.getElementById('panel-title').textContent = data[id].name;
+  const s = seated(id);
+  document.getElementById('panel-count').textContent = s + ' of 12 seats filled';
+  const list = document.getElementById('chair-list');
+  list.innerHTML = '';
+  data[id].g.forEach((name,i) => {
+    const filled = name.trim().length > 0;
+    const row = document.createElement('div');
+    row.className = 'chair-row' + (filled ? ' filled' : '');
+    row.innerHTML = '<span class="chair-num">'+(i+1)+'</span>'+(filled?'<span class="chair-name">'+name+'</span>':'<span class="chair-empty">—</span>');
+    list.appendChild(row);
+  });
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeOverlay() { document.getElementById('overlay').classList.remove('open'); }
+function closePanel(e) { if(e.target===document.getElementById('overlay')) closeOverlay(); }
+
+function updateCounter() {
+  let total=0, cap=0;
+  Object.values(data).forEach(t => { cap+=t.g.length; total+=t.g.filter(n=>n.trim()).length; });
+  document.getElementById('total').textContent=total;
+  document.getElementById('cap').textContent=cap;
+}
+
+drawSVG(); updateCounter();
+</script>
+</body>
+</html>
